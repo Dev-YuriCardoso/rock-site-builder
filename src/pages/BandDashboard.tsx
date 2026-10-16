@@ -51,6 +51,8 @@ const BandDashboard = () => {
   const [eventVenue, setEventVenue] = useState("");
   const [eventCity, setEventCity] = useState("");
   const [eventUF, setEventUF] = useState("");
+  const [eventImageFile, setEventImageFile] = useState<File | null>(null);
+  const [eventImageUrl, setEventImageUrl] = useState("");
   const [events, setEvents] = useState<any[]>([]);
   const [savingEvent, setSavingEvent] = useState(false);
 
@@ -187,10 +189,25 @@ const BandDashboard = () => {
     if (!targetId || !eventTitle || !eventDate || !eventVenue || !eventUF) return;
     setSavingEvent(true);
     const dateTime = eventTime ? `${eventDate}T${eventTime}:00` : `${eventDate}T00:00:00`;
+      let imageUrl = "";
+
+      if (eventImageFile) {
+        const ext = eventImageFile.name.split(".").pop();
+        const path = `events/${targetId}/${Date.now()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("site-assets")
+          .upload(path, eventImageFile, { upsert: true });
+        if (uploadErr) {
+          toast({ title: "Erro ao enviar imagem", description: uploadErr.message, variant: "destructive" });
+          setSavingEvent(false);
+          return;
+        }
+        imageUrl = supabase.storage.from("site-assets").getPublicUrl(path).data.publicUrl;
+      }
     const location = `${eventVenue}, ${eventCity ? eventCity + ", " : ""}${eventUF}`;
     const { error } = await supabase
       .from("events")
-      .insert({ artist_id: targetId, title: eventTitle, date: dateTime, location, city: eventCity });
+      .insert({ artist_id: targetId, title: eventTitle, date: dateTime, location, city: eventCity, image_url: imageUrl });
     setSavingEvent(false);
     if (error) {
       toast({ title: "Erro", description: error.message, variant: "destructive" });
@@ -420,6 +437,18 @@ const BandDashboard = () => {
                 <option key={uf} value={uf}>{uf}</option>
               ))}
             </select>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-foreground">Foto do Evento (opcional)</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setEventImageFile(e.target.files?.[0] || null)}
+              className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+            />
+            {eventImageFile && (
+              <p className="text-xs text-muted-foreground mt-1">{eventImageFile.name}</p>
+            )}
+          </div>
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-foreground">Chave Pix</label>
@@ -595,6 +624,18 @@ const BandDashboard = () => {
                 <option key={uf} value={uf}>{uf}</option>
               ))}
             </select>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-foreground">Foto do Evento (opcional)</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setEventImageFile(e.target.files?.[0] || null)}
+              className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+            />
+            {eventImageFile && (
+              <p className="text-xs text-muted-foreground mt-1">{eventImageFile.name}</p>
+            )}
+          </div>
           </div>
           <button
             onClick={addEvent}
@@ -697,6 +738,18 @@ const BandDashboard = () => {
               <option value="">Categoria</option>
               {productCategories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-foreground">Foto do Evento (opcional)</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setEventImageFile(e.target.files?.[0] || null)}
+              className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+            />
+            {eventImageFile && (
+              <p className="text-xs text-muted-foreground mt-1">{eventImageFile.name}</p>
+            )}
+          </div>
           </div>
           <input
             type="url"

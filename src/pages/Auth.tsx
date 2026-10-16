@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Guitar, Music, Headphones } from "lucide-react";
+import { Guitar, Music, Headphones, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import TermsModal from "@/components/TermsModal";
@@ -20,6 +20,8 @@ const Auth = () => {
   const [userType, setUserType] = useState<"fã" | "banda">("fã");
   const [genre, setGenre] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Marca quando o cadastro atual é de administrador (o banco cria o papel admin).
+  const [isAdminRegistration, setIsAdminRegistration] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -63,14 +65,49 @@ const Auth = () => {
               user_type: userType,
               genre: userType === "banda" ? genre : "",
               accepted_terms: true,
+              is_admin: isAdminRegistration,
             },
           },
         });
         if (error) throw error;
+
+        // O trigger handle_new_user cria profile + role (admin se marcou a caixa).
+        // Tenta entrar na hora; se o Supabase exigir confirmacao, avisa.
+        await new Promise((r) => setTimeout(r, 1500));
+        const { data: loginData, error: loginError } =
+          await supabase.auth.signInWithPassword({ email, password });
+
+        if (!loginError && loginData.user) {
+          if (isAdminRegistration) {
+            const { data: role } = await supabase
+              .from("user_roles")
+              .select("role")
+              .eq("user_id", loginData.user.id)
+              .eq("role", "admin")
+              .maybeSingle();
+            if (role) {
+              toast({
+                title: "Conta de administrador criada!",
+                description: "Login feito com privilegios de admin. Bem-vindo!",
+              });
+              navigate("/admin");
+              return;
+            }
+          } else {
+            navigate("/");
+            return;
+          }
+        }
+
         toast({
-          title: "Conta criada!",
-          description: "Verifique seu email para confirmar o cadastro.",
+          title: isAdminRegistration ? "Conta de admin criada!" : "Conta criada!",
+          description: isAdminRegistration
+            ? "Conta criada como administrador. Confirme seu email e faca login para ter acesso total."
+            : "Verifique seu email para confirmar o cadastro.",
+          duration: 8000,
         });
+        setIsLogin(true);
+        setIsAdminRegistration(false);
       }
     } catch (error: any) {
       const msg = error.message || "";
@@ -235,23 +272,38 @@ const Auth = () => {
             </div>
 
             {!isLogin && (
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="terms"
-                  checked={acceptedTerms}
-                  onCheckedChange={(checked) => setAcceptedTerms(checked === true)}
-                  className="mt-0.5"
-                />
-                <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
-                  Li e concordo com os{" "}
-                  <TermsModal>
-                    <button type="button" className="text-primary hover:underline font-medium">
-                      Termos de Uso
-                    </button>
-                  </TermsModal>{" "}
-                  e autorizo o processamento dos meus dados conforme a política da plataforma.
-                </label>
-              </div>
+              <>
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="terms"
+                    checked={acceptedTerms}
+                    onCheckedChange={(checked) => setAcceptedTerms(checked === true)}
+                    className="mt-0.5"
+                  />
+                  <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
+                    Li e concordo com os{" "}
+                    <TermsModal>
+                      <button type="button" className="text-primary hover:underline font-medium">
+                        Termos de Uso
+                      </button>
+                    </TermsModal>{" "}
+                    e autorizo o processamento dos meus dados conforme a política da plataforma.
+                  </label>
+                </div>
+
+                {/* Opção de cadastro como administrador: já nasce admin via trigger */}
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="cadastro-admin"
+                    checked={isAdminRegistration}
+                    onCheckedChange={(checked) => setIsAdminRegistration(checked === true)}
+                    className="mt-0.5"
+                  />
+                  <label htmlFor="cadastro-admin" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
+                    Quero me cadastrar como <strong className="text-primary">Administrador</strong>
+                  </label>
+                </div>
+              </>
             )}
 
             <button
